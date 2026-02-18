@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Кости - Угадай число</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --fg: #f5f0e8;
+            --accent: #e8a54b;
+            --accent2: #c9365b;
+            --card: rgba(20, 18, 25, 0.9);
+            --border: rgba(232, 165, 75, 0.3);
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            overflow: hidden;
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+        
+        h1, h2, h3 { font-family: 'Playfair Display', serif; }
+        
+        #game-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        .ui-overlay {
+            position: fixed;
+            z-index: 10;
+            pointer-events: none;
+        }
+        
+        .ui-overlay > * { pointer-events: auto; }
+        
+        .glass-panel {
+            background: var(--card);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent) 0%, #d4903f 100%);
+            color: var(--bg);
+            font-weight: 700;
+            padding: 14px 32px;
+            border-radius: 12px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 20px rgba(232, 165, 75, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 8px 30px rgba(232, 165, 75, 0.5);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0) scale(0.98);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .number-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            border: 2px solid var(--border);
+            background: transparent;
+            color: var(--fg);
+            font-weight: 700;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .number-btn:hover {
+            background: var(--accent);
+            color: var(--bg);
+            border-color: var(--accent);
+            transform: scale(1.1);
+        }
+        
+        .number-btn.selected {
+            background: var(--accent2);
+            border-color: var(--accent2);
+            color: white;
+            animation: pulse 0.5s ease;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+        
+        .score-display {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        
+        .result-text {
+            font-size: 24px;
+            font-weight: 700;
+            text-align: center;
+            min-height: 32px;
+        }
+        
+        .win { color: #4ade80; }
+        .lose { color: var(--accent2); }
+        
+        /* Victory overlay */
+        .victory-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            pointer-events: none;
+        }
+        
+        .victory-overlay.active {
+            display: flex;
+        }
+        
+        .victory-text {
+            font-family: 'Playfair Display', serif;
+            font-size: 72px;
+            font-weight: 900;
+            color: var(--accent);
+            text-shadow: 
+                0 0 20px rgba(232, 165, 75, 0.8),
+                0 0 40px rgba(232, 165, 75, 0.6),
+                0 0 60px rgba(232, 165, 75, 0.4);
+            animation: victoryPulse 1s ease-out;
+            text-align: center;
+        }
+        
+        .victory-score {
+            font-size: 36px;
+            color: #4ade80;
+            margin-top: 20px;
+            animation: scoreSlide 0.8s ease-out 0.3s both;
+        }
+        
+        @keyframes victoryPulse {
+            0% { transform: scale(0); opacity: 0; }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        
+        @keyframes scoreSlide {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        /* Firework particles */
+        .firework-container {
+            position: fixed;
+            inset: 0;
+            z-index: 99;
+            pointer-events: none;
+        }
+        
+        .firework {
+            position: absolute;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            animation: fireworkExplode 1.5s ease-out forwards;
+        }
+        
+        @keyframes fireworkExplode {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+        
+        /* Sparkle effect */
+        .sparkle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            animation: sparkle 0.8s ease-out forwards;
+        }
+        
+        @keyframes sparkle {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        
+        /* Dice result display */
+        .dice-result-display {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            display: flex;
+            gap: 30px;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .dice-result-display.visible {
+            animation: diceReveal 1s ease-out forwards;
+        }
+        
+        @keyframes diceReveal {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+            100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+        
+        .single-dice {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(145deg, #ffffff, #e6e6e6);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            font-weight: 900;
+            color: #1a1a2e;
+            box-shadow: 
+                0 10px 30px rgba(0, 0, 0, 0.3),
+                inset 0 2px 4px rgba(255, 255, 255, 0.5);
+        }
+        
+        .dice-sum {
+            position: absolute;
+            bottom: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        
+        @media (max-width: 640px) {
+            .number-btn { width: 40px; height: 40px; font-size: 16px; }
+            .victory-text { font-size: 48px; }
+            .victory-score { font-size: 24px; }
+            .single-dice { width: 60px; height: 60px; font-size: 36px; }
+        }
+        
+        .loading-screen {
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 20px;
+            z-index: 200;
+            transition: opacity 0.5s ease;
+        }
+        
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .loader {
+            width: 60px;
+            height: 60px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-screen" id="loading">
+        <div class="loader"></div>
+        <div style="color: var(--accent); font-weight: 600;">Загрузка игры...</div>
+    </div>
+    
+    <canvas id="game-canvas"></canvas>
+    
+    <!-- Victory overlay -->
+    <div class="victory-overlay" id="victory-overlay">
+        <div class="victory-text">ПОБЕДА!</div>
+        <div class="victory-score" id="victory-score"></div>
+    </div>
+    
+    <!-- Firework container -->
+    <div class="firework-container" id="firework-container"></div>
+    
+    <!-- Dice result display -->
+    <div class="dice-result-display" id="dice-display">
+        <div class="single-dice" id="dice1-result"></div>
+        <div class="single-dice" id="dice2-result"></div>
+        <div class="dice-sum" id="dice-sum"></div>
+    </div>
+    
+    <!-- Top UI -->
+    <div class="ui-overlay top-0 left-0 right-0 p-4">
+        <div class="glass-panel p-4 max-w-md mx-auto flex justify-between items-center">
+            <div>
+                <div class="text-xs text-gray-400 uppercase tracking-wider">Очки</div>
+                <div class="score-display" id="score">0</div>
+            </div>
+            <div class="text-center">
+                <div class="text-xs text-gray-400 uppercase tracking-wider">Серия побед</div>
+                <div class="text-2xl font-bold" style="color: var(--accent2)" id="streak">0</div>
+            </div>
+            <div class="text-right">
+                <div class="text-xs text-gray-400 uppercase tracking-wider">Побед / Поражений</div>
+                <div class="text-lg font-bold">
+                    <span class="win" id="wins">0</span>
+                    <span class="text-gray-500">/</span>
+                    <span class="lose" id="losses">0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bottom UI -->
+    <div class="ui-overlay bottom-0 left-0 right-0 p-4">
+        <div class="glass-panel p-6 max-w-lg mx-auto">
+            <h2 class="text-xl mb-2 text-center" style="color: var(--accent)">Угадай сумму костей</h2>
+            <p class="text-center text-gray-400 text-sm mb-4">Выбери число от 2 до 12</p>
+            
+            <div class="flex flex-wrap justify-center gap-2 mb-4" id="number-grid"></div>
+            
+            <div class="result-text mb-4 h-8" id="result"></div>
+            
+            <button class="btn-primary w-full" id="roll-btn" disabled>
+                Бросить кости
+            </button>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        
+        // Game state
+        let selectedNumber = null;
+        let score = 0;
+        let wins = 0;
+        let losses = 0;
+        let streak = 0;
+        let isRolling = false;
+        
+        // Three.js variables
+        let scene, camera, renderer, controls;
+        let dice1, dice2;
+        let character;
+        let dice1Value = 1;
+        let dice2Value = 1;
+        
+        // Animation
+        let diceAnimation = { active: false, startTime: 0, duration: 2000 };
+        let characterAnim = { throwing: false, progress: 0 };
+        
+        // DOM elements
+        const scoreEl = document.getElementById('score');
+        const winsEl = document.getElementById('wins');
+        const lossesEl = document.getElementById('losses');
+        const streakEl = document.getElementById('streak');
+        const resultEl = document.getElementById('result');
+        const rollBtn = document.getElementById('roll-btn');
+        const victoryOverlay = document.getElementById('victory-overlay');
+        const victoryScore = document.getElementById('victory-score');
+        const fireworkContainer = document.getElementById('firework-container');
+        const diceDisplay = document.getElementById('dice-display');
+        const dice1Result = document.getElementById('dice1-result');
+        const dice2Result = document.getElementById('dice2-result');
+        const diceSum = document.getElementById('dice-sum');
+        
+        // Initialize
+        init();
+        setupUI();
+        
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0a0f);
+            scene.fog = new THREE.FogExp2(0x0a0a0f, 0.05);
+            
+            // Camera
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 5, 7);
+            camera.lookAt(0, 0.5, 0);
+            
+            // Renderer
+            const canvas = document.getElementById('game-canvas');
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.0;
+            
+            // Controls
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2.1;
+            controls.minPolarAngle = Math.PI / 6;
+            controls.minDistance = 4;
+            controls.maxDistance = 12;
+            controls.target.set(0, 0.3, 0);
+            
+            // Lights
+            setupLights();
+            
+            // Create scene objects
+            createTable();
+            createCharacter();
+            createDice();
+            createEnvironment();
+            
+            // Hide loading
+            setTimeout(() => {
+                document.getElementById('loading').classList.add('hidden');
+            }, 800);
+            
+            // Start animation
+            animate();
+            
+            // Resize handler
+            window.addEventListener('resize', onResize);
+        }
+        
+        function setupLights() {
+            // Ambient
+            const ambient = new THREE.AmbientLight(0xfff5e6, 0.3);
+            scene.add(ambient);
+            
+            // Main spotlight (warm)
+            const spotLight1 = new THREE.SpotLight(0xe8a54b, 150);
+            spotLight1.position.set(-2, 8, 3);
+            spotLight1.angle = Math.PI / 5;
+            spotLight1.penumbra = 0.5;
+            spotLight1.decay = 2;
+            spotLight1.castShadow = true;
+            spotLight1.shadow.mapSize.width = 1024;
+            spotLight1.shadow.mapSize.height = 1024;
+            spotLight1.shadow.bias = -0.001;
+            scene.add(spotLight1);
+            
+            // Secondary spotlight (cool pink)
+            const spotLight2 = new THREE.SpotLight(0xc9365b, 80);
+            spotLight2.position.set(3, 6, -1);
+            spotLight2.angle = Math.PI / 4;
+            spotLight2.penumbra = 0.7;
+            spotLight2.decay = 2;
+            scene.add(spotLight2);
+            
+            // Rim light (blue)
+            const rimLight = new THREE.PointLight(0x4a9eff, 40);
+            rimLight.position.set(0, 4, -4);
+            scene.add(rimLight);
+            
+            // Fill light
+            const fillLight = new THREE.PointLight(0xffd4a3, 30);
+            fillLight.position.set(-4, 2, 2);
+            scene.add(fillLight);
+        }
+        
+        function createTable() {
+            // Table top - wooden border
+            const tableGeom = new THREE.CylinderGeometry(3.2, 3.2, 0.2, 64);
+            const tableMat = new THREE.MeshStandardMaterial({
+                color: 0x5c3317,
+                roughness: 0.4,
+                metalness: 0.1
+            });
+            const table = new THREE.Mesh(tableGeom, tableMat);
+            table.position.y = -0.1;
+            table.receiveShadow = true;
+            scene.add(table);
+            
+            // Green felt
+            const feltGeom = new THREE.CylinderGeometry(3, 3, 0.02, 64);
+            const feltMat = new THREE.MeshStandardMaterial({
+                color: 0x0d3d1a,
+                roughness: 0.95,
+                metalness: 0
+            });
+            const felt = new THREE.Mesh(feltGeom, feltMat);
+            felt.position.y = 0.01;
+            felt.receiveShadow = true;
+            scene.add(felt);
+            
+            // Golden rim
+            const rimGeom = new THREE.TorusGeometry(3.1, 0.05, 16, 64);
+            const rimMat = new THREE.MeshStandardMaterial({
+                color: 0xd4af37,
+                roughness: 0.3,
+                metalness: 0.8
+            });
+            const rim = new THREE.Mesh(rimGeom, rimMat);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.y = 0.1;
+            scene.add(rim);
+            
+            // Table leg
+            const legGeom = new THREE.CylinderGeometry(0.6, 0.8, 1.3, 32);
+            const legMat = new THREE.MeshStandardMaterial({
+                color: 0x3d2314,
+                roughness: 0.5,
+                metalness: 0.2
+            });
+            const leg = new THREE.Mesh(legGeom, legMat);
+            leg.position.y = -0.85;
+            leg.castShadow = true;
+            scene.add(leg);
+        }
+        
+        function createCharacter() {
+            character = new THREE.Group();
+            
+            // === MATERIALS ===
+            const skinMat = new THREE.MeshStandardMaterial({
+                color: 0xf5c6a5,
+                roughness: 0.5,
+                metalness: 0.05
+            });
+            
+            const skinMatLight = new THREE.MeshStandardMaterial({
+                color: 0xfad7c4,
+                roughness: 0.4,
+                metalness: 0.05
+            });
+            
+            const dressMat = new THREE.MeshStandardMaterial({
+                color: 0xc9365b,
+                roughness: 0.35,
+                metalness: 0.15
+            });
+            
+            const dressMatDark = new THREE.MeshStandardMaterial({
+                color: 0xa82b4a,
+                roughness: 0.4,
+                metalness: 0.1
+            });
+            
+            const hairMat = new THREE.MeshStandardMaterial({
+                color: 0x1a0a05,
+                roughness: 0.7,
+                metalness: 0.2
+            });
+            
+            const eyeWhiteMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.3,
+                metalness: 0
+            });
+            
+            const eyeIrisMat = new THREE.MeshStandardMaterial({
+                color: 0x3d6b4f,
+                roughness: 0.2,
+                metalness: 0.3
+            });
+            
+            const pupilMat = new THREE.MeshStandardMaterial({
+                color: 0x000000,
+                roughness: 0.1,
+                metalness: 0
+            });
+            
+            const lipMat = new THREE.MeshStandardMaterial({
+                color: 0xc45a6b,
+                roughness: 0.3,
+                metalness: 0.1
+            });
+            
+            // === BODY ===
+            // Torso
+            const torsoGeom = new THREE.CylinderGeometry(0.18, 0.22, 0.45, 16);
+            const torso = new THREE.Mesh(torsoGeom, dressMat);
+            torso.position.y = 1.0;
+            character.add(torso);
+            
+            // Chest
+            const chestGeom = new THREE.SphereGeometry(0.22, 16, 16);
+            const chest = new THREE.Mesh(chestGeom, dressMat);
+            chest.position.y = 1.2;
+            chest.scale.set(1, 0.8, 0.9);
+            character.add(chest);
+            
+            // Waist
+            const waistGeom = new THREE.CylinderGeometry(0.16, 0.18, 0.2, 16);
+            const waist = new THREE.Mesh(waistGeom, dressMatDark);
+            waist.position.y = 0.75;
+            character.add(waist);
+            
+            // Hips
+            const hipsGeom = new THREE.SphereGeometry(0.26, 16, 16);
+            const hips = new THREE.Mesh(hipsGeom, dressMat);
+            hips.position.y = 0.65;
+            hips.scale.set(1, 0.7, 0.9);
+            character.add(hips);
+            
+            // Skirt
+            const skirtGeom = new THREE.ConeGeometry(0.45, 0.6, 24);
+            const skirt = new THREE.Mesh(skirtGeom, dressMat);
+            skirt.position.y = 0.35;
+            skirt.rotation.x = Math.PI;
+            character.add(skirt);
+            
+            // Skirt ruffle
+            const ruffleGeom = new THREE.TorusGeometry(0.42, 0.06, 8, 32);
+            const ruffle = new THREE.Mesh(ruffleGeom, dressMatDark);
+            ruffle.position.y = 0.08;
+            ruffle.rotation.x = Math.PI / 2;
+            character.add(ruffle);
+            
+            // === HEAD ===
+            // Neck
+            const neckGeom = new THREE.CylinderGeometry(0.06, 0.08, 0.12, 16);
+            const neck = new THREE.Mesh(neckGeom, skinMat);
+            neck.position.y = 1.42;
+            character.add(neck);
+            
+            // Head
+            const headGeom = new THREE.SphereGeometry(0.18, 32, 32);
+            const head = new THREE.Mesh(headGeom, skinMat);
+            head.position.y = 1.62;
+            head.scale.set(1, 1.1, 0.95);
+            character.add(head);
+            
+            // Face structure
+            const jawGeom = new THREE.SphereGeometry(0.12, 16, 16);
+            const jaw = new THREE.Mesh(jawGeom, skinMatLight);
+            jaw.position.set(0, 1.48, 0.05);
+            jaw.scale.set(0.8, 0.6, 0.7);
+            character.add(jaw);
+            
+            // Forehead
+            const foreheadGeom = new THREE.SphereGeometry(0.17, 16, 16);
+            const forehead = new THREE.Mesh(foreheadGeom, skinMat);
+            forehead.position.set(0, 1.7, 0.02);
+            forehead.scale.set(1, 0.6, 0.9);
+            character.add(forehead);
+            
+            // === EYES ===
+            // Eye sockets
+            const eyeSocketGeom = new THREE.SphereGeometry(0.04, 16, 16);
+            
+            // Left eye
+            const leftEyeGroup = new THREE.Group();
+            
+            const leftEyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), eyeWhiteMat);
+            leftEyeGroup.add(leftEyeWhite);
+            
+            const leftIris = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 16), eyeIrisMat);
+            leftIris.position.z = 0.02;
+            leftEyeGroup.add(leftIris);
+            
+            const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.012, 16, 16), pupilMat);
+            leftPupil.position.z = 0.032;
+            leftEyeGroup.add(leftPupil);
+            
+            leftEyeGroup.position.set(-0.06, 1.64, 0.14);
+            character.add(leftEyeGroup);
+            
+            // Right eye
+            const rightEyeGroup = new THREE.Group();
+            
+            const rightEyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), eyeWhiteMat);
+            rightEyeGroup.add(rightEyeWhite);
+            
+            const rightIris = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 16), eyeIrisMat);
+            rightIris.position.z = 0.02;
+            rightEyeGroup.add(rightIris);
+            
+            const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.012, 16, 16), pupilMat);
+            rightPupil.position.z = 0.032;
+            rightEyeGroup.add(rightPupil);
+            
+            rightEyeGroup.position.set(0.06, 1.64, 0.14);
+            character.add(rightEyeGroup);
+            
+            // Eyebrows
+            const browGeom = new THREE.CapsuleGeometry(0.008, 0.04, 4, 8);
+            const browMat = new THREE.MeshStandardMaterial({ color: 0x2d1810, roughness: 0.8 });
+            
+            const leftBrow = new THREE.Mesh(browGeom, browMat);
+            leftBrow.position.set(-0.06, 1.72, 0.15);
+            leftBrow.rotation.z = 0.2;
+            character.add(leftBrow);
+            
+            const rightBrow = new THREE.Mesh(browGeom, browMat);
+            rightBrow.position.set(0.06, 1.72, 0.15);
+            rightBrow.rotation.z = -0.2;
+            character.add(rightBrow);
+            
+            // Eyelashes
+            const lashGeom = new THREE.BoxGeometry(0.002, 0.015, 0.02);
+            const lashMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+            
+            for (let i = -2; i <= 2; i++) {
+                const leftLash = new THREE.Mesh(lashGeom, lashMat);
+                leftLash.position.set(-0.06 + i * 0.01, 1.68, 0.17);
+                leftLash.rotation.z = i * 0.1;
+                character.add(leftLash);
+                
+                const rightLash = new THREE.Mesh(lashGeom, lashMat);
+                rightLash.position.set(0.06 + i * 0.01, 1.68, 0.17);
+                rightLash.rotation.z = i * 0.1;
+                character.add(rightLash);
+            }
+            
+            // === NOSE ===
+            const noseGeom = new THREE.ConeGeometry(0.02, 0.06, 8);
+            const nose = new THREE.Mesh(noseGeom, skinMatLight);
+            nose.position.set(0, 1.58, 0.16);
+            nose.rotation.x = Math.PI / 6;
+            character.add(nose);
+            
+            // === LIPS ===
+            const upperLipGeom = new THREE.TorusGeometry(0.025, 0.01, 8, 16, Math.PI);
+            const upperLip = new THREE.Mesh(upperLipGeom, lipMat);
+            upperLip.position.set(0, 1.52, 0.15);
+            upperLip.rotation.x = Math.PI * 0.1;
+            character.add(upperLip);
+            
+            const lowerLipGeom = new THREE.SphereGeometry(0.028, 16, 16);
+            const lowerLip = new THREE.Mesh(lowerLipGeom, lipMat);
+            lowerLip.position.set(0, 1.5, 0.16);
+            lowerLip.scale.set(1, 0.6, 0.7);
+            character.add(lowerLip);
+            
+            // === CHEEKS (blush) ===
+            const cheekGeom = new THREE.CircleGeometry(0.03, 16);
+            const cheekMat = new THREE.MeshStandardMaterial({
+                color: 0xe8a0a0,
+                roughness: 0.8,
+                transparent: true,
+                opacity: 0.4
+            });
+            
+            const leftCheek = new THREE.Mesh(cheekGeom, cheekMat);
+            leftCheek.position.set(-0.1, 1.58, 0.13);
+            leftCheek.rotation.y = -0.3;
+            character.add(leftCheek);
+            
+            const rightCheek = new THREE.Mesh(cheekGeom, cheekMat);
+            rightCheek.position.set(0.1, 1.58, 0.13);
+            rightCheek.rotation.y = 0.3;
+            character.add(rightCheek);
+            
+            // === HAIR ===
+            // Main hair
+            const mainHairGeom = new THREE.SphereGeometry(0.2, 32, 32);
+            const mainHair = new THREE.Mesh(mainHairGeom, hairMat);
+            mainHair.position.y = 1.68;
+            mainHair.scale.set(1.1, 1, 1.05);
+            character.add(mainHair);
+            
+            // Hair back
+            const backHairGeom = new THREE.CylinderGeometry(0.15, 0.18, 0.35, 16);
+            const backHair = new THREE.Mesh(backHairGeom, hairMat);
+            backHair.position.set(0, 1.55, -0.08);
+            character.add(backHair);
+            
+            // Hair strands
+            const strandGeom = new THREE.CapsuleGeometry(0.025, 0.15, 8, 8);
+            
+            for (let i = 0; i < 12; i++) {
+                const strand = new THREE.Mesh(strandGeom, hairMat);
+                const angle = (i / 12) * Math.PI * 2;
+                const radius = 0.16;
+                strand.position.set(
+                    Math.cos(angle) * radius,
+                    1.55,
+                    Math.sin(angle) * radius - 0.02
+                );
+                strand.rotation.x = Math.PI / 4 + Math.random() * 0.3;
+                strand.rotation.z = Math.cos(angle) * 0.5;
+                character.add(strand);
+            }
+            
+            // Bangs
+            const bangGeom = new THREE.SphereGeometry(0.03, 8, 8);
+            for (let i = 0; i < 8; i++) {
+                const bang = new THREE.Mesh(bangGeom, hairMat);
+                bang.position.set(-0.12 + i * 0.035, 1.75, 0.12);
+                bang.scale.set(1.2, 1.5, 0.8);
+                character.add(bang);
+            }
+            
+            // === ARMS ===
+            // Left arm
+            const leftArmGroup = new THREE.Group();
+            
+            const leftUpperArmGeom = new THREE.CylinderGeometry(0.04, 0.05, 0.25, 12);
+            const leftUpperArm = new THREE.Mesh(leftUpperArmGeom, skinMat);
+            leftUpperArm.position.y = -0.1;
+            leftArmGroup.add(leftUpperArm);
+            
+            const leftForearmGeom = new THREE.CylinderGeometry(0.03, 0.04, 0.22, 12);
+            const leftForearm = new THREE.Mesh(leftForearmGeom, skinMat);
+            leftForearm.position.y = -0.32;
+            leftArmGroup.add(leftForearm);
+            
+            const leftHandGeom = new THREE.SphereGeometry(0.05, 12, 12);
+            const leftHand = new THREE.Mesh(leftHandGeom, skinMat);
+            leftHand.position.y = -0.45;
+            leftHand.scale.set(0.8, 1, 0.6);
+            leftArmGroup.add(leftHand);
+            
+            leftArmGroup.position.set(-0.28, 1.15, 0);
+            leftArmGroup.rotation.z = 0.25;
+            leftArmGroup.rotation.x = -0.1;
+            character.add(leftArmGroup);
+            
+            // Right arm (throwing arm)
+            const rightArmGroup = new THREE.Group();
+            
+            const rightUpperArmGeom = new THREE.CylinderGeometry(0.04, 0.05, 0.25, 12);
+            const rightUpperArm = new THREE.Mesh(rightUpperArmGeom, skinMat);
+            rightUpperArm.position.y = -0.1;
+            rightArmGroup.add(rightUpperArm);
+            
+            const rightForearmGeom = new THREE.CylinderGeometry(0.03, 0.04, 0.22, 12);
+            const rightForearm = new THREE.Mesh(rightForearmGeom, skinMat);
+            rightForearm.position.y = -0.32;
+            rightArmGroup.add(rightForearm);
+            
+            const rightHandGeom = new THREE.SphereGeometry(0.05, 12, 12);
+            const rightHand = new THREE.Mesh(rightHandGeom, skinMat);
+            rightHand.position.y = -0.45;
+            rightHand.scale.set(0.8, 1, 0.6);
+            rightArmGroup.add(rightHand);
+            
+            rightArmGroup.position.set(0.28, 1.15, 0);
+            rightArmGroup.rotation.z = -0.25;
+            rightArmGroup.rotation.x = -0.1;
+            character.add(rightArmGroup);
+            
+            // Store reference for animation
+            character.userData.rightArm = rightArmGroup;
+            character.userData.leftArm = leftArmGroup;
+            
+            // Position character
+            character.position.set(0, -0.08, -1.2);
+            character.rotation.y = Math.PI;
+            scene.add(character);
+        }
+        
+        function createDice() {
+            // Create dice with proper face mapping
+            dice1 = createDetailedDice();
+            dice1.position.set(-0.4, 0.15, 0.3);
+            dice1.scale.setScalar(0.4);
+            scene.add(dice1);
+            
+            dice2 = createDetailedDice();
+            dice2.position.set(0.4, 0.15, 0.3);
+            dice2.scale.setScalar(0.4);
+            scene.add(dice2);
+        }
+        
+        function createDetailedDice() {
+            const dice = new THREE.Group();
+            
+            // Main cube
+            const cubeGeom = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2);
+            const cubeMat = new THREE.MeshStandardMaterial({
+                color: 0xfafafa,
+                roughness: 0.2,
+                metalness: 0.05
+            });
+            const cube = new THREE.Mesh(cubeGeom, cubeMat);
+            cube.castShadow = true;
+            dice.add(cube);
+            
+            // Edge rounding effect
+            const edgeMat = new THREE.MeshStandardMaterial({
+                color: 0xe0e0e0,
+                roughness: 0.3
+            });
+            
+            // Dots for each face
+            // Face values: 1-front, 6-back, 2-right, 5-left, 3-top, 4-bottom
+            const dotMat = new THREE.MeshStandardMaterial({
+                color: 0x1a1a2e,
+                roughness: 0.4,
+                metalness: 0.3
+            });
+            
+            function createDot(x, y, z, size = 0.1) {
+                const dotGeom = new THREE.CylinderGeometry(size, size, 0.04, 16);
+                const dot = new THREE.Mesh(dotGeom, dotMat);
+                
+                // Position and orient based on face
+                if (z > 0) { // Front face (1)
+                    dot.position.set(x, y, 0.52);
+                    dot.rotation.x = Math.PI / 2;
+                } else if (z < 0) { // Back face (6)
+                    dot.position.set(x, y, -0.52);
+                    dot.rotation.x = -Math.PI / 2;
+                } else if (x > 0) { // Right face (2)
+                    dot.position.set(0.52, y, z);
+                    dot.rotation.z = -Math.PI / 2;
+                } else if (x < 0) { // Left face (5)
+                    dot.position.set(-0.52, y, z);
+                    dot.rotation.z = Math.PI / 2;
+                } else if (y > 0) { // Top face (3)
+                    dot.position.set(x, 0.52, z);
+                } else { // Bottom face (4)
+                    dot.position.set(x, -0.52, z);
+                    dot.rotation.x = Math.PI;
+                }
+                
+                return dot;
+            }
+            
+            // Face 1 (front, z+) - single dot in center
+            dice.add(createDot(0, 0, 1, 0.12));
+            
+            // Face 6 (back, z-) - two columns of 3
+            for (let row = -1; row <= 1; row++) {
+                dice.add(createDot(-0.2, row * 0.25, -1));
+                dice.add(createDot(0.2, row * 0.25, -1));
+            }
+            
+            // Face 2 (right, x+) - diagonal
+            dice.add(createDot(1, 0.2, -0.2));
+            dice.add(createDot(1, -0.2, 0.2));
+            
+            // Face 5 (left, x-) - four corners + center
+            dice.add(createDot(-1, 0.25, 0.25));
+            dice.add(createDot(-1, 0.25, -0.25));
+            dice.add(createDot(-1, -0.25, 0.25));
+            dice.add(createDot(-1, -0.25, -0.25));
+            dice.add(createDot(-1, 0, 0));
+            
+            // Face 3 (top, y+) - diagonal
+            dice.add(createDot(-0.2, 1, -0.2));
+            dice.add(createDot(0, 1, 0));
+            dice.add(createDot(0.2, 1, 0.2));
+            
+            // Face 4 (bottom, y-) - four corners
+            dice.add(createDot(-0.2, -1, -0.2));
+            dice.add(createDot(0.2, -1, -0.2));
+            dice.add(createDot(-0.2, -1, 0.2));
+            dice.add(createDot(0.2, -1, 0.2));
+            
+            return dice;
+        }
+        
+        function createEnvironment() {
+            // Floor
+            const floorGeom = new THREE.PlaneGeometry(25, 25);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x080810,
+                roughness: 0.9,
+                metalness: 0.1
+            });
+            const floor = new THREE.Mesh(floorGeom, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -1.5;
+            floor.receiveShadow = true;
+            scene.add(floor);
+            
+            // Background glow
+            const glowGeom = new THREE.PlaneGeometry(20, 15);
+            const glowMat = new THREE.MeshBasicMaterial({
+                color: 0x1a0a15,
+                transparent: true,
+                opacity: 0.8
+            });
+            const glow = new THREE.Mesh(glowGeom, glowMat);
+            glow.position.set(0, 2, -6);
+            scene.add(glow);
+            
+            // Floating particles
+            const particlesGeom = new THREE.BufferGeometry();
+            const particleCount = 150;
+            const positions = new Float32Array(particleCount * 3);
+            
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 15;
+                positions[i * 3 + 1] = Math.random() * 8;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 15;
+            }
+            
+            particlesGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            const particlesMat = new THREE.PointsMaterial({
+                color: 0xe8a54b,
+                size: 0.03,
+                transparent: true,
+                opacity: 0.6,
+                sizeAttenuation: true
+            });
+            
+            const particles = new THREE.Points(particlesGeom, particlesMat);
+            particles.userData.originalPositions = positions.slice();
+            scene.add(particles);
+        }
+        
+        function setupUI() {
+            const grid = document.getElementById('number-grid');
+            for (let i = 2; i <= 12; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'number-btn';
+                btn.textContent = i;
+                btn.dataset.value = i;
+                btn.addEventListener('click', () => selectNumber(i));
+                grid.appendChild(btn);
+            }
+            
+            rollBtn.addEventListener('click', rollDice);
+        }
+        
+        function selectNumber(num) {
+            selectedNumber = num;
+            
+            document.querySelectorAll('.number-btn').forEach(btn => {
+                btn.classList.remove('selected');
+                if (parseInt(btn.dataset.value) === num) {
+                    btn.classList.add('selected');
+                }
+            });
+            
+            rollBtn.disabled = false;
+            resultEl.textContent = '';
+        }
+        
+        function rollDice() {
+            if (isRolling || selectedNumber === null) return;
+            
+            isRolling = true;
+            rollBtn.disabled = true;
+            rollBtn.textContent = 'Бросаю...';
+            
+            // Hide previous dice display
+            diceDisplay.classList.remove('visible');
+            
+            // Generate results
+            dice1Value = Math.floor(Math.random() * 6) + 1;
+            dice2Value = Math.floor(Math.random() * 6) + 1;
+            
+            // Start animations
+            diceAnimation.active = true;
+            diceAnimation.startTime = Date.now();
+            characterAnim.throwing = true;
+            characterAnim.progress = 0;
+            
+            // After animation
+            setTimeout(() => {
+                diceAnimation.active = false;
+                characterAnim.throwing = false;
+                
+                // Set final dice orientations
+                setDiceToValue(dice1, dice1Value);
+                setDiceToValue(dice2, dice2Value);
+                
+                // Show dice result
+                showDiceResult(dice1Value, dice2Value);
+                
+                // Check result
+                setTimeout(() => {
+                    const total = dice1Value + dice2Value;
+                    checkResult(total);
+                }, 1200);
+            }, 2000);
+        }
+        
+        function setDiceToValue(dice, value) {
+            // Rotations to show specific value facing camera (front face)
+            // Front face (z+) = value 1
+            // Back face (z-) = value 6
+            // Right face (x+) = value 2
+            // Left face (x-) = value 5
+            // Top face (y+) = value 3
+            // Bottom face (y-) = value 4
+            
+            const rotations = {
+                1: { x: 0, y: 0, z: 0 },           // 1 facing front
+                2: { x: 0, y: -Math.PI/2, z: 0 },  // 2 facing front (rotate left)
+                3: { x: Math.PI/2, y: 0, z: 0 },   // 3 facing front (rotate down)
+                4: { x: -Math.PI/2, y: 0, z: 0 },  // 4 facing front (rotate up)
+                5: { x: 0, y: Math.PI/2, z: 0 },   // 5 facing front (rotate right)
+                6: { x: 0, y: Math.PI, z: 0 }      // 6 facing front (rotate 180)
+            };
+            
+            const rot = rotations[value];
+            dice.rotation.set(rot.x, rot.y, rot.z);
+        }
+        
+        function showDiceResult(val1, val2) {
+            // Update DOM elements
+            dice1Result.textContent = val1;
+            dice2Result.textContent = val2;
+            diceSum.textContent = `= ${val1 + val2}`;
+            
+            // Show with animation
+            diceDisplay.classList.add('visible');
+            
+            // Hide after delay
+            setTimeout(() => {
+                diceDisplay.classList.remove('visible');
+            }, 2500);
+        }
+        
+        function checkResult(total) {
+            const isWin = total === selectedNumber;
+            
+            if (isWin) {
+                resultEl.textContent = `Угадал! Выпало ${total}!`;
+                resultEl.className = 'result-text win';
+                
+                const bonus = total * 10 * (streak + 1);
+                score += bonus;
+                wins++;
+                streak++;
+                
+                // Show victory with fireworks
+                showVictory(bonus);
+            } else {
+                resultEl.textContent = `Не угадал! Выпало ${total}`;
+                resultEl.className = 'result-text lose';
+                
+                score = Math.max(0, score - 5);
+                losses++;
+                streak = 0;
+            }
+            
+            // Update UI
+            scoreEl.textContent = score;
+            winsEl.textContent = wins;
+            lossesEl.textContent = losses;
+            streakEl.textContent = streak;
+            
+            // Reset
+            setTimeout(() => {
+                isRolling = false;
+                selectedNumber = null;
+                rollBtn.textContent = 'Бросить кости';
+                rollBtn.disabled = true;
+                document.querySelectorAll('.number-btn').forEach(btn => btn.classList.remove('selected'));
+                resultEl.textContent = '';
+            }, 3000);
+        }
+        
+        function showVictory(bonus) {
+            // Show victory overlay
+            victoryScore.textContent = `+${bonus} очков!`;
+            victoryOverlay.classList.add('active');
+            
+            // Launch fireworks
+            for (let i = 0; i < 5; i++) {
+                setTimeout(() => createFirework(), i * 200);
+            }
+            
+            // Hide after delay
+            setTimeout(() => {
+                victoryOverlay.classList.remove('active');
+            }, 2500);
+        }
+        
+        function createFirework() {
+            const x = 20 + Math.random() * 60;
+            const y = 20 + Math.random() * 40;
+            
+            const colors = ['#e8a54b', '#c9365b', '#4ade80', '#60a5fa', '#f472b6', '#fbbf24'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            
+            // Create multiple particles per firework
+            for (let i = 0; i < 30; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'firework';
+                particle.style.left = x + '%';
+                particle.style.top = y + '%';
+                particle.style.background = color;
+                particle.style.boxShadow = `0 0 6px ${color}`;
+                
+                const angle = (Math.PI * 2 * i) / 30;
+                const distance = 50 + Math.random() * 100;
+                particle.style.setProperty('--tx', Math.cos(angle) * distance + 'px');
+                particle.style.setProperty('--ty', Math.sin(angle) * distance - 50 + 'px');
+                
+                fireworkContainer.appendChild(particle);
+                
+                // Remove after animation
+                setTimeout(() => particle.remove(), 1500);
+            }
+            
+            // Add sparkles
+            for (let i = 0; i < 15; i++) {
+                const sparkle = document.createElement('div');
+                sparkle.className = 'sparkle';
+                sparkle.style.left = x + Math.random() * 20 - 10 + '%';
+                sparkle.style.top = y + Math.random() * 20 - 10 + '%';
+                sparkle.style.animationDelay = Math.random() * 0.3 + 's';
+                
+                fireworkContainer.appendChild(sparkle);
+                setTimeout(() => sparkle.remove(), 1000);
+            }
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = Date.now() * 0.001;
+            
+            // Dice rolling animation
+            if (diceAnimation.active) {
+                const elapsed = Date.now() - diceAnimation.startTime;
+                const progress = Math.min(elapsed / diceAnimation.duration, 1);
+                
+                // Fast spinning with slowdown
+                const speed = Math.max(0.1, 1 - progress) * 15;
+                
+                dice1.rotation.x += speed * 0.03;
+                dice1.rotation.y += speed * 0.02;
+                dice1.rotation.z += speed * 0.025;
+                
+                dice2.rotation.x += speed * 0.025;
+                dice2.rotation.y += speed * 0.03;
+                dice2.rotation.z += speed * 0.02;
+                
+                // Bounce
+                const bounce = Math.abs(Math.sin(elapsed * 0.01)) * (1 - progress) * 0.3;
+                dice1.position.y = 0.15 + bounce;
+                dice2.position.y = 0.15 + bounce * 0.8;
+                
+                // Spread
+                const spread = (1 - progress) * 0.3;
+                dice1.position.x = -0.4 + Math.sin(time * 8) * spread;
+                dice2.position.x = 0.4 + Math.cos(time * 8) * spread;
+            } else {
+                // Idle floating
+                dice1.position.y = 0.15 + Math.sin(time * 2) * 0.015;
+                dice2.position.y = 0.15 + Math.sin(time * 2 + 0.7) * 0.015;
+            }
+            
+            // Character animation
+            if (character) {
+                // Idle breathing
+                const breathe = Math.sin(time * 1.5) * 0.01;
+                character.position.y = -0.08 + breathe;
+                
+                // Subtle sway
+                character.rotation.z = Math.sin(time * 0.7) * 0.02;
+                
+                // Throwing animation
+                if (characterAnim.throwing && character.userData.rightArm) {
+                    characterAnim.progress += 0.04;
+                    const arm = character.userData.rightArm;
+                    
+                    if (characterAnim.progress < 0.5) {
+                        arm.rotation.x = -0.1 - characterAnim.progress * 1.5;
+                        arm.rotation.z = -0.25 - characterAnim.progress * 0.5;
+                    } else {
+                        arm.rotation.x = -0.1 - 0.75 + (characterAnim.progress - 0.5) * 1.5;
+                        arm.rotation.z = -0.25 - 0.25 + (characterAnim.progress - 0.5) * 0.5;
+                    }
+                } else if (character && character.userData.rightArm) {
+                    // Reset arm
+                    character.userData.rightArm.rotation.x = -0.1;
+                    character.userData.rightArm.rotation.z = -0.25;
+                }
+            }
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+        
+        // Telegram Web App integration
+        if (window.Telegram && window.Telegram.WebApp) {
+            const tg = window.Telegram.WebApp;
+            tg.ready();
+            tg.expand();
+        }
+    </script>
+</body>
+</html>
